@@ -92,32 +92,14 @@ class _HomeScreenState extends State<HomeScreen> {
       final uri = Uri.parse(
         'https://zeyad636-music-remover.hf.space/remove-music',
       );
+      final request = http.MultipartRequest('POST', uri);
+      request.files.add(
+        http.MultipartFile.fromBytes('file', _fileBytes!, filename: _fileName!),
+      );
 
-      // The free server sleeps when idle and answers 503 while waking up,
-      // so retry for up to ~2 minutes instead of failing on the first try.
-      http.StreamedResponse? response;
-      for (var attempt = 0; attempt < 8; attempt++) {
-        final request = http.MultipartRequest('POST', uri);
-        request.files.add(
-          http.MultipartFile.fromBytes(
-            'file',
-            _fileBytes!,
-            filename: _fileName!,
-          ),
-        );
-        response = await request.send();
-        if (response.statusCode != 503) break;
-        await response.stream.drain();
-        if (mounted) {
-          setState(
-            () => _status =
-                'السيرفر يستيقظ الآن، أول مرة تأخذ حوالي دقيقة...',
-          );
-        }
-        await Future.delayed(const Duration(seconds: 15));
-      }
+      final response = await request.send();
 
-      if (response != null && response.statusCode == 200) {
+      if (response.statusCode == 200) {
         final bytes = await response.stream.toBytes();
         setState(() {
           _audioBytes = bytes;
@@ -128,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _status = 'حدث خطأ! حاول مرة ثانية.');
       }
     } catch (e) {
-      setState(() => _status = 'خطأ في الاتصال بالسيرفر، تأكد من الإنترنت وحاول مرة ثانية.');
+      setState(() => _status = 'خطأ في الاتصال بالسيرفر: $e');
     }
 
     setState(() => _isLoading = false);
@@ -181,28 +163,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  'Music Remover',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    letterSpacing: 2,
-                  ),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Music Remover',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  letterSpacing: 2,
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'يزيل الموسيقى من الصوت والفيديو ويبقي الكلام',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70, fontSize: 15),
-                ),
-                const SizedBox(height: 40),
+              ),
+              const SizedBox(height: 60),
               GestureDetector(
                 onTap: _isLoading ? null : _removeMusic,
                 child: Container(
@@ -231,36 +206,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 40),
-              FilledButton.icon(
+              TextButton.icon(
                 onPressed: _isLoading ? null : _pickFile,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C5CFF),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 36,
-                    vertical: 16,
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                icon: const Icon(Icons.upload_file, color: Color(0xFF7C5CFF)),
+                label: const Text(
+                  'اختر ملف',
+                  style: TextStyle(color: Color(0xFF7C5CFF), fontSize: 16),
                 ),
-                icon: const Icon(Icons.upload_file),
-                label: const Text('اختر ملف'),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Text(
                 _status,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, fontSize: 15),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'الصيغ المدعومة: mp3, mp4, wav, aac, m4a\n'
-                '١- اختر ملفًا  ٢- اضغط الدائرة البنفسجية  ٣- احفظ أو شارك النتيجة\n'
-                'يُعالج ملفك على السيرفر ويُحذف الأصلي بعد المعالجة',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54, fontSize: 13, height: 1.6),
+                style: const TextStyle(color: Colors.white60, fontSize: 14),
               ),
               if (_audioBytes != null) ...[
                 const SizedBox(height: 30),
@@ -323,9 +281,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
       ),
